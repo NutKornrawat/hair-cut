@@ -1,0 +1,14 @@
+services:
+  salon:
+    build: .
+    ports:
+      - "8080:3000"
+    volumes:
+      - salon-data:/app/data
+    environment:
+      - PORT=3000
+      - DATABASE_PATH=/app/data/salon.db
+    restart: unless-stopped
+
+volumes:
+  salon-data:

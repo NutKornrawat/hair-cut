@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#6c5ce7">
+  <title>Login - ระบบร้านตัดผม</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="login-container">
+    <div class="login-box">
+      <h1>✂️ ร้านตัดผม</h1>
+      <p>ระบบจัดการร้านตัดผม</p>
+      <form id="loginForm">
+        <input type="text" id="username" placeholder="ชื่อผู้ใช้" required autocomplete="username">
+        <input type="password" id="password" placeholder="รหัสผ่าน" required autocomplete="current-password">
+        <div class="error-msg" id="errorMsg"></div>
+        <button type="submit" class="btn btn-primary">เข้าสู่ระบบ</button>
+      </form>
+    </div>
+  </div>
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorMsg = document.getElementById('errorMsg');
+      errorMsg.style.display = 'none';
+
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('username').value,
+          password: document.getElementById('password').value
+        })
+      });
+
+      if (res.ok) {
+        window.location.href = '/dashboard';
+      } else {
+        const data = await res.json();
+        errorMsg.textContent = data.error || 'เกิดข้อผิดพลาด';
+        errorMsg.style.display = 'block';
+      }
+    });
+  </script>
+</body>
+</html>

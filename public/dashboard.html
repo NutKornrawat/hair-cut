@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#6c5ce7">
+  <title>Dashboard - ระบบร้านตัดผม</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main class="main-content">
+      <div class="card-header">
+        <h1>Dashboard</h1>
+        <div class="month-selector">
+          <select id="monthSelect"></select>
+          <select id="yearSelect"></select>
+          <button class="btn btn-primary btn-sm" onclick="loadDashboard()">ดู</button>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="statsGrid"></div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <h3 style="margin-bottom:16px">รายรับตามหมวดหมู่บริการ</h3>
+          <div id="categoryChart" class="bar-chart"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:16px">รายรับตามช่าง</h3>
+          <div id="employeeChart" class="bar-chart"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:16px">รายจ่ายตามหมวดหมู่</h3>
+          <div id="expenseChart" class="bar-chart"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-bottom:16px">สรุปรายวัน</h3>
+          <div class="table-wrapper">
+            <table id="dailyTable">
+              <thead>
+                <tr><th>วันที่</th><th>ลูกค้า</th><th>รายรับ</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    const months = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
+                    'กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+    const now = new Date();
+    const monthSel = document.getElementById('monthSelect');
+    const yearSel = document.getElementById('yearSelect');
+
+    months.forEach((m, i) => {
+      monthSel.innerHTML += `<option value="${i+1}" ${i+1===now.getMonth()+1?'selected':''}>${m}</option>`;
+    });
+    for (let y = now.getFullYear(); y >= now.getFullYear()-2; y--) {
+      yearSel.innerHTML += `<option value="${y}">${y+543}</option>`;
+    }
+
+    const colors = ['c1','c2','c3','c4','c5','c6'];
+
+    function renderBar(containerId, items, maxVal) {
+      const el = document.getElementById(containerId);
+      if (!items.length) { el.innerHTML = '<p style="color:var(--text-light)">ไม่มีข้อมูล</p>'; return; }
+      const max = maxVal || Math.max(...items.map(i => i.value));
+      el.innerHTML = items.map((item, idx) => `
+        <div class="bar-row">
+          <div class="bar-label">${item.label}</div>
+          <div class="bar-track">
+            <div class="bar-fill ${colors[idx % colors.length]}" style="width:${(item.value/max*100).toFixed(1)}%">
+              ${item.pct ? item.pct + '%' : ''}
+            </div>
+          </div>
+          <div class="bar-amount">${item.value.toLocaleString()} ฿</div>
+        </div>
+      `).join('');
+    }
+
+    async function loadDashboard() {
+      const m = monthSel.value;
+      const y = yearSel.value;
+      const res = await fetch(`/api/dashboard?month=${m}&year=${y}`);
+      if (!res.ok) return window.location.href = '/';
+      const data = await res.json();
+
+      // Stats
+      document.getElementById('statsGrid').innerHTML = `
+        <div class="stat-card purple">
+          <div class="label">ลูกค้าทั้งหมด</div>
+          <div class="value">${data.total_customers}</div>
+        </div>
+        <div class="stat-card green">
+          <div class="label">รายรับ</div>
+          <div class="value">${data.total_income.toLocaleString()} ฿</div>
+        </div>
+        <div class="stat-card red">
+          <div class="label">รายจ่าย</div>
+          <div class="value">${data.total_expense.toLocaleString()} ฿</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="label">กำไร</div>
+          <div class="value">${data.profit.toLocaleString()} ฿</div>
+        </div>
+      `;
+
+      // Category chart
+      renderBar('categoryChart', data.by_category.map(c => ({
+        label: c.category, value: c.total, pct: data.total_income ? ((c.total/data.total_income)*100).toFixed(1) : 0
+      })));
+
+      // Employee chart
+      renderBar('employeeChart', data.by_employee.map(e => ({
+        label: e.name, value: e.total_revenue, pct: e.percentage
+      })));
+
+      // Expense chart
+      renderBar('expenseChart', data.expenses_by_category.map(e => ({
+        label: e.category, value: e.total, pct: data.total_expense ? ((e.total/data.total_expense)*100).toFixed(1) : 0
+      })));
+
+      // Daily table
+      const tbody = document.querySelector('#dailyTable tbody');
+      tbody.innerHTML = data.daily.map(d => `
+        <tr>
+          <td>${d.date}</td>
+          <td>${d.count}</td>
+          <td>${d.total.toLocaleString()} ฿</td>
+        </tr>
+      `).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--text-light)">ไม่มีข้อมูล</td></tr>';
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

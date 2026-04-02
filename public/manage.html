@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#6c5ce7">
+  <title>จัดการ - ระบบร้านตัดผม</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main class="main-content">
+      <!-- Employees -->
+      <div class="card">
+        <div class="card-header">
+          <h2>จัดการพนักงาน</h2>
+          <button class="btn btn-primary btn-sm" onclick="showAddEmployee()">+ เพิ่มพนักงาน</button>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>ชื่อผู้ใช้</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>สถานะ</th><th>จัดการ</th></tr>
+            </thead>
+            <tbody id="empBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Services -->
+      <div class="card">
+        <div class="card-header">
+          <h2>จัดการบริการ</h2>
+          <button class="btn btn-primary btn-sm" onclick="showAddService()">+ เพิ่มบริการ</button>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>ชื่อบริการ</th><th>หมวดหมู่</th><th>ราคา</th><th>จัดการ</th></tr>
+            </thead>
+            <tbody id="svcBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Employee Modal -->
+  <div class="modal-overlay" id="empModal">
+    <div class="modal">
+      <h3 id="empModalTitle">เพิ่มพนักงาน</h3>
+      <form id="empForm">
+        <input type="hidden" id="empId">
+        <div class="form-group" style="margin-bottom:12px">
+          <label>ชื่อผู้ใช้</label>
+          <input type="text" id="empUsername" required>
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>รหัสผ่าน <small id="empPwHint"></small></label>
+          <input type="password" id="empPassword">
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>ชื่อแสดง</label>
+          <input type="text" id="empName" required>
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>ตำแหน่ง</label>
+          <select id="empRole">
+            <option value="staff">พนักงาน</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:16px">
+          <label><input type="checkbox" id="empActive" checked> ใช้งาน</label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" style="width:auto">บันทึก</button>
+          <button type="button" class="btn btn-ghost" onclick="closeModal('empModal')">ยกเลิก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Service Modal -->
+  <div class="modal-overlay" id="svcModal">
+    <div class="modal">
+      <h3 id="svcModalTitle">เพิ่มบริการ</h3>
+      <form id="svcForm">
+        <input type="hidden" id="svcId">
+        <div class="form-group" style="margin-bottom:12px">
+          <label>ชื่อบริการ</label>
+          <input type="text" id="svcName" required>
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>หมวดหมู่</label>
+          <select id="svcCategory">
+            <option value="ตัดผม">ตัดผม</option>
+            <option value="ดัด">ดัด</option>
+            <option value="ยืด">ยืด</option>
+            <option value="ย้อม">ย้อม</option>
+            <option value="ทรีตเมนต์">ทรีตเมนต์</option>
+            <option value="สปา">สปา</option>
+            <option value="อื่นๆ">อื่นๆ</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:16px">
+          <label>ราคา (฿)</label>
+          <input type="number" id="svcPrice" required min="0">
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" style="width:auto">บันทึก</button>
+          <button type="button" class="btn btn-ghost" onclick="closeModal('svcModal')">ยกเลิก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    async function init() {
+      const res = await fetch('/api/me');
+      if (!res.ok) return window.location.href = '/';
+      const user = (await res.json()).user;
+      if (user.role !== 'admin') {
+        alert('เฉพาะ Admin เท่านั้น');
+        window.location.href = '/dashboard';
+        return;
+      }
+      loadEmployees();
+      loadServices();
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+    function openModal(id) { document.getElementById(id).classList.add('active'); }
+
+    // --- Employees ---
+    async function loadEmployees() {
+      const res = await fetch('/api/employees');
+      const emps = await res.json();
+      document.getElementById('empBody').innerHTML = emps.map(e => `
+        <tr>
+          <td>${e.username}</td>
+          <td>${e.name}</td>
+          <td>${e.role === 'admin' ? 'Admin' : 'พนักงาน'}</td>
+          <td>${e.active ? '<span style="color:var(--success)">ใช้งาน</span>' : '<span style="color:var(--danger)">ปิด</span>'}</td>
+          <td>
+            <button class="btn btn-outline btn-sm" onclick='editEmployee(${JSON.stringify(e)})'>แก้ไข</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteEmployee(${e.id})">ลบ</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function showAddEmployee() {
+      document.getElementById('empModalTitle').textContent = 'เพิ่มพนักงาน';
+      document.getElementById('empId').value = '';
+      document.getElementById('empUsername').value = '';
+      document.getElementById('empPassword').value = '';
+      document.getElementById('empPassword').required = true;
+      document.getElementById('empPwHint').textContent = '';
+      document.getElementById('empName').value = '';
+      document.getElementById('empRole').value = 'staff';
+      document.getElementById('empActive').checked = true;
+      document.getElementById('empUsername').disabled = false;
+      openModal('empModal');
+    }
+
+    function editEmployee(e) {
+      document.getElementById('empModalTitle').textContent = 'แก้ไขพนักงาน';
+      document.getElementById('empId').value = e.id;
+      document.getElementById('empUsername').value = e.username;
+      document.getElementById('empUsername').disabled = true;
+      document.getElementById('empPassword').value = '';
+      document.getElementById('empPassword').required = false;
+      document.getElementById('empPwHint').textContent = '(เว้นว่างถ้าไม่ต้องการเปลี่ยน)';
+      document.getElementById('empName').value = e.name;
+      document.getElementById('empRole').value = e.role;
+      document.getElementById('empActive').checked = !!e.active;
+      openModal('empModal');
+    }
+
+    document.getElementById('empForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('empId').value;
+      const body = {
+        username: document.getElementById('empUsername').value,
+        name: document.getElementById('empName').value,
+        role: document.getElementById('empRole').value,
+        active: document.getElementById('empActive').checked,
+      };
+      const pw = document.getElementById('empPassword').value;
+
+      if (id) {
+        if (pw) body.password = pw;
+        await fetch(`/api/employees/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+      } else {
+        body.password = pw;
+        const res = await fetch('/api/employees', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          return alert(data.error);
+        }
+      }
+      closeModal('empModal');
+      loadEmployees();
+    });
+
+    async function deleteEmployee(id) {
+      if (!confirm('ต้องการลบพนักงานคนนี้?')) return;
+      await fetch(`/api/employees/${id}`, { method: 'DELETE' });
+      loadEmployees();
+    }
+
+    // --- Services ---
+    async function loadServices() {
+      const res = await fetch('/api/services');
+      const svcs = await res.json();
+      document.getElementById('svcBody').innerHTML = svcs.map(s => `
+        <tr>
+          <td>${s.name}</td>
+          <td><span class="badge badge-cut">${s.category}</span></td>
+          <td>${s.price.toLocaleString()} ฿</td>
+          <td>
+            <button class="btn btn-outline btn-sm" onclick='editService(${JSON.stringify(s)})'>แก้ไข</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteService(${s.id})">ลบ</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function showAddService() {
+      document.getElementById('svcModalTitle').textContent = 'เพิ่มบริการ';
+      document.getElementById('svcId').value = '';
+      document.getElementById('svcName').value = '';
+      document.getElementById('svcCategory').value = 'ตัดผม';
+      document.getElementById('svcPrice').value = '';
+      openModal('svcModal');
+    }
+
+    function editService(s) {
+      document.getElementById('svcModalTitle').textContent = 'แก้ไขบริการ';
+      document.getElementById('svcId').value = s.id;
+      document.getElementById('svcName').value = s.name;
+      document.getElementById('svcCategory').value = s.category;
+      document.getElementById('svcPrice').value = s.price;
+      openModal('svcModal');
+    }
+
+    document.getElementById('svcForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('svcId').value;
+      const body = {
+        name: document.getElementById('svcName').value,
+        category: document.getElementById('svcCategory').value,
+        price: parseFloat(document.getElementById('svcPrice').value),
+      };
+
+      if (id) {
+        await fetch(`/api/services/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+      } else {
+        await fetch('/api/services', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+      }
+      closeModal('svcModal');
+      loadServices();
+    });
+
+    async function deleteService(id) {
+      if (!confirm('ต้องการลบบริการนี้?')) return;
+      await fetch(`/api/services/${id}`, { method: 'DELETE' });
+      loadServices();
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#6c5ce7">
+  <title>บันทึกงาน - ระบบร้านตัดผม</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main class="main-content">
+      <div class="card">
+        <div class="card-header">
+          <h2>บันทึกงาน</h2>
+        </div>
+        <form id="recordForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>พนักงาน</label>
+              <select id="employeeSelect" required></select>
+            </div>
+            <div class="form-group">
+              <label>ชื่อลูกค้า</label>
+              <input type="text" id="customerName" placeholder="ลูกค้า" value="ลูกค้า">
+            </div>
+            <div class="form-group" style="grid-column: 1 / -1">
+              <label>หมายเหตุ</label>
+              <input type="text" id="noteInput" placeholder="หมายเหตุ (ถ้ามี)">
+            </div>
+          </div>
+
+          <div style="margin:20px 0">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <label style="font-weight:600">รายการบริการ</label>
+              <button type="button" class="btn btn-success btn-sm" onclick="addServiceRow()">+ เพิ่มบริการ</button>
+            </div>
+            <table id="serviceTable" style="width:100%">
+              <thead>
+                <tr>
+                  <th style="width:40px">#</th>
+                  <th>บริการ</th>
+                  <th style="width:150px">ราคา (฿)</th>
+                  <th style="width:50px"></th>
+                </tr>
+              </thead>
+              <tbody id="serviceRows"></tbody>
+              <tfoot>
+                <tr style="font-weight:700;background:var(--bg)">
+                  <td colspan="2" style="text-align:right">รวมทั้งหมด</td>
+                  <td id="totalPrice">0 ฿</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" style="width:auto">บันทึก</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>ประวัติการทำงาน</h2>
+          <div style="display:flex;gap:12px;align-items:center">
+            <input type="date" id="dateFrom" style="padding:8px;border:2px solid var(--border);border-radius:8px">
+            <span>ถึง</span>
+            <input type="date" id="dateTo" style="padding:8px;border:2px solid var(--border);border-radius:8px">
+            <button class="btn btn-outline btn-sm" onclick="loadRecords()">ค้นหา</button>
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>วันที่/เวลา</th>
+                <th>พนักงาน</th>
+                <th>บริการ</th>
+                <th>หมวดหมู่</th>
+                <th>ลูกค้า</th>
+                <th>ราคา</th>
+                <th>หมายเหตุ</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Edit Record Modal -->
+  <div class="modal-overlay" id="editRecordModal">
+    <div class="modal">
+      <h3>แก้ไขรายการ</h3>
+      <form id="editRecordForm">
+        <input type="hidden" id="editId">
+        <div class="form-group" style="margin-bottom:12px">
+          <label>พนักงาน</label>
+          <select id="editEmployee" required></select>
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>บริการ</label>
+          <select id="editService" required></select>
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>ราคา (฿)</label>
+          <input type="number" id="editPrice" required min="0">
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label>ชื่อลูกค้า</label>
+          <input type="text" id="editCustomer">
+        </div>
+        <div class="form-group" style="margin-bottom:16px">
+          <label>หมายเหตุ</label>
+          <input type="text" id="editNote">
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" style="width:auto">บันทึก</button>
+          <button type="button" class="btn btn-ghost" onclick="closeEditModal()">ยกเลิก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    let currentUser = null;
+    let allServices = [];
+    let allEmployees = [];
+    let rowCounter = 0;
+
+    function buildServiceOptions() {
+      return '<option value="" data-price="0">-- เลือกบริการ --</option>' + allServices.map(s =>
+        `<option value="${s.id}" data-price="${s.price}">${s.name} (${s.price} ฿) [${s.category}]</option>`
+      ).join('');
+    }
+
+    function addServiceRow() {
+      rowCounter++;
+      const tbody = document.getElementById('serviceRows');
+      const tr = document.createElement('tr');
+      tr.dataset.row = rowCounter;
+      const firstPrice = 0;
+      tr.innerHTML = `
+        <td>${rowCounter}</td>
+        <td><select class="svc-select" onchange="onServiceChange(this)" style="width:100%;padding:10px;border:2px solid var(--border);border-radius:8px;font-size:14px">
+          ${buildServiceOptions()}
+        </select></td>
+        <td><input type="number" class="svc-price" value="${firstPrice}" min="0" step="1"
+          onchange="updateTotal()"
+          style="width:100%;padding:10px;border:2px solid var(--border);border-radius:8px;font-size:14px"></td>
+        <td><button type="button" class="btn btn-danger btn-sm" onclick="removeRow(this)" style="padding:6px 10px">✕</button></td>
+      `;
+      tbody.appendChild(tr);
+      updateTotal();
+    }
+
+    function removeRow(btn) {
+      const rows = document.querySelectorAll('#serviceRows tr');
+      if (rows.length <= 1) return alert('ต้องมีบริการอย่างน้อย 1 รายการ');
+      btn.closest('tr').remove();
+      renumberRows();
+      updateTotal();
+    }
+
+    function renumberRows() {
+      document.querySelectorAll('#serviceRows tr').forEach((tr, i) => {
+        tr.querySelector('td').textContent = i + 1;
+      });
+    }
+
+    function onServiceChange(select) {
+      const opt = select.options[select.selectedIndex];
+      const priceInput = select.closest('tr').querySelector('.svc-price');
+      priceInput.value = opt.dataset.price;
+      updateTotal();
+    }
+
+    function updateTotal() {
+      let total = 0;
+      document.querySelectorAll('.svc-price').forEach(input => {
+        total += parseFloat(input.value) || 0;
+      });
+      document.getElementById('totalPrice').textContent = total.toLocaleString() + ' ฿';
+    }
+
+    async function init() {
+      const res = await fetch('/api/me');
+      if (!res.ok) return window.location.href = '/';
+      currentUser = (await res.json()).user;
+
+      // Load services
+      const svcRes = await fetch('/api/services');
+      allServices = await svcRes.json();
+
+      // Load employees
+      const empRes = await fetch('/api/employees');
+      const employees = await empRes.json();
+      allEmployees = employees;
+      const empSelect = document.getElementById('employeeSelect');
+      empSelect.innerHTML = employees.filter(e => e.active).map(e =>
+        `<option value="${e.id}" ${e.id === currentUser.id ? 'selected' : ''}>${e.name}</option>`
+      ).join('');
+      if (currentUser.role !== 'admin') {
+        empSelect.disabled = true;
+      }
+
+      // Add first empty service row
+      addServiceRow();
+      loadRecords();
+    }
+
+    document.getElementById('recordForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const services = [];
+      let hasEmpty = false;
+      document.querySelectorAll('#serviceRows tr').forEach(tr => {
+        const sid = tr.querySelector('.svc-select').value;
+        const price = parseFloat(tr.querySelector('.svc-price').value) || 0;
+        if (!sid) {
+          hasEmpty = true;
+          tr.querySelector('.svc-select').style.borderColor = 'var(--danger)';
+        } else {
+          tr.querySelector('.svc-select').style.borderColor = 'var(--border)';
+        }
+        if (price <= 0) {
+          hasEmpty = true;
+          tr.querySelector('.svc-price').style.borderColor = 'var(--danger)';
+        } else {
+          tr.querySelector('.svc-price').style.borderColor = 'var(--border)';
+        }
+        services.push({ service_id: sid, price });
+      });
+
+      if (hasEmpty || services.some(s => !s.service_id || s.price <= 0)) {
+        return alert('กรุณาเลือกบริการและใส่ราคาให้ครบทุกแถว');
+      }
+
+      if (!confirm('ยืนยันบันทึกข้อมูล?')) return;
+
+      if (!services.length) return alert('กรุณาเพิ่มบริการอย่างน้อย 1 รายการ');
+
+      const body = {
+        customer_name: document.getElementById('customerName').value || 'ลูกค้า',
+        note: document.getElementById('noteInput').value,
+        employee_id: document.getElementById('employeeSelect').value,
+        services
+      };
+
+      const res = await fetch('/api/work-records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      if (res.ok) {
+        alert('บันทึกสำเร็จ! (' + services.length + ' รายการ)');
+        document.getElementById('noteInput').value = '';
+        document.getElementById('customerName').value = 'ลูกค้า';
+        // Reset to 1 row
+        document.getElementById('serviceRows').innerHTML = '';
+        rowCounter = 0;
+        addServiceRow();
+        loadRecords();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'เกิดข้อผิดพลาด');
+      }
+    });
+
+    async function loadRecords() {
+      const params = new URLSearchParams();
+      const from = document.getElementById('dateFrom').value;
+      const to = document.getElementById('dateTo').value;
+      if (from) params.set('date_from', from);
+      if (to) params.set('date_to', to);
+
+      const res = await fetch(`/api/work-records?${params}`);
+      const records = await res.json();
+
+      document.getElementById('recordsBody').innerHTML = records.map(r => {
+        const badgeClass = r.category === 'ตัดผม' ? 'badge-cut' :
+                           r.category === 'ดัด' ? 'badge-perm' :
+                           r.category === 'ย้อม' ? 'badge-color' : 'badge-other';
+        const actions = currentUser.role === 'admin' ?
+          `<button class="btn btn-outline btn-sm" onclick='editRecord(${JSON.stringify(r)})'>แก้ไข</button>
+           <button class="btn btn-danger btn-sm" onclick="deleteRecord(${r.id})">ลบ</button>` : '';
+        return `<tr>
+          <td>${new Date(r.created_at).toLocaleString('th-TH')}</td>
+          <td>${r.employee_name}</td>
+          <td>${r.service_name}</td>
+          <td><span class="badge ${badgeClass}">${r.category}</span></td>
+          <td>${r.customer_name}</td>
+          <td>${r.price.toLocaleString()} ฿</td>
+          <td>${r.note}</td>
+          <td>${actions}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--text-light)">ไม่มีข้อมูล</td></tr>';
+    }
+
+    async function deleteRecord(id) {
+      if (!confirm('ต้องการลบรายการนี้?')) return;
+      await fetch(`/api/work-records/${id}`, { method: 'DELETE' });
+      loadRecords();
+    }
+
+    function editRecord(r) {
+      document.getElementById('editId').value = r.id;
+      // populate employee dropdown
+      const empSel = document.getElementById('editEmployee');
+      empSel.innerHTML = allEmployees.filter(e => e.active).map(e =>
+        `<option value="${e.id}" ${e.id === r.employee_id ? 'selected' : ''}>${e.name}</option>`
+      ).join('');
+      // populate service dropdown
+      const svcSel = document.getElementById('editService');
+      svcSel.innerHTML = allServices.map(s =>
+        `<option value="${s.id}" ${s.id === r.service_id ? 'selected' : ''}>${s.name} (${s.price} ฿)</option>`
+      ).join('');
+      svcSel.onchange = () => {
+        const opt = svcSel.options[svcSel.selectedIndex];
+        document.getElementById('editPrice').value = allServices.find(s => s.id == svcSel.value)?.price || r.price;
+      };
+      document.getElementById('editPrice').value = r.price;
+      document.getElementById('editCustomer').value = r.customer_name;
+      document.getElementById('editNote').value = r.note;
+      document.getElementById('editRecordModal').classList.add('active');
+    }
+
+    function closeEditModal() {
+      document.getElementById('editRecordModal').classList.remove('active');
+    }
+
+    document.getElementById('editRecordForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!confirm('ยืนยันแก้ไขรายการนี้?')) return;
+      if (!confirm('ยืนยันแก้ไขรายการนี้?')) return;
+      const id = document.getElementById('editId').value;
+      const body = {
+        employee_id: parseInt(document.getElementById('editEmployee').value),
+        service_id: parseInt(document.getElementById('editService').value),
+        price: parseFloat(document.getElementById('editPrice').value),
+        customer_name: document.getElementById('editCustomer').value || 'ลูกค้า',
+        note: document.getElementById('editNote').value
+      };
+      const res = await fetch(`/api/work-records/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (res.ok) {
+        alert('แก้ไขสำเร็จ!');
+        loadRecords();
+      } else {
+        const data = await res.json();
+        alert(data.error || 'เกิดข้อผิดพลาด');
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

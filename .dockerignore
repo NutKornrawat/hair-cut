@@ -1,0 +1,5 @@
+node_modules
+salon.db
+salon.db-wal
+salon.db-shm
+.git

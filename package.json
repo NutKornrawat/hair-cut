@@ -1,0 +1,16 @@
+{
+  "name": "hair-salon-system",
+  "version": "1.0.0",
+  "description": "ระบบจัดการร้านตัดผม",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "better-sqlite3": "^9.4.3",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6"
+  }
+}
