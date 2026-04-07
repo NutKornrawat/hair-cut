@@ -293,7 +293,7 @@
           `<button class="btn btn-outline btn-sm" onclick='editRecord(${JSON.stringify(r)})'>แก้ไข</button>
            <button class="btn btn-danger btn-sm" onclick="deleteRecord(${r.id})">ลบ</button>` : '';
         return `<tr>
-          <td>${new Date(r.created_at).toLocaleString('th-TH')}</td>
+          <td>${new Date(r.created_at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })}</td>
           <td>${r.employee_name}</td>
           <td>${r.service_name}</td>
           <td><span class="badge ${badgeClass}">${r.category}</span></td>

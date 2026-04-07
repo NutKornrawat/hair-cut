@@ -178,6 +178,8 @@ body {
   border-top: 1px solid var(--border);
 }
 
+.nav-logout { display: none; }
+
 .main-content {
   margin-left: 250px;
   flex: 1;
@@ -479,6 +481,20 @@ tr:hover { background: #f5f6fa; }
   }
   .sidebar-brand { display: none; }
   .sidebar-footer { display: none; }
+  .nav-logout {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 4px;
+    border-radius: 8px;
+    font-size: 11px;
+    text-align: center;
+    text-decoration: none;
+    color: var(--danger);
+    font-weight: 500;
+  }
+  .nav-logout span:last-child { display: block; font-size: 10px; }
+  .nav-logout span:first-child { font-size: 22px; }
   .sidebar-nav {
     flex-direction: row;
     padding: 6px 4px;

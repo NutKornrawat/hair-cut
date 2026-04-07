@@ -137,7 +137,10 @@
 
   <script src="/js/app.js"></script>
   <script>
-    document.getElementById('dateInput').value = new Date().toISOString().split('T')[0];
+    {
+      const d = new Date();
+      document.getElementById('dateInput').value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
 
     document.getElementById('expenseForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -180,12 +183,12 @@
       let total = 0;
 
       document.getElementById('expenseBody').innerHTML = expenses.map(e => {
-        total += e.amount;
+        total += parseFloat(e.amount);
         return `<tr>
-          <td>${new Date(e.created_at).toLocaleDateString('th-TH')}</td>
+          <td>${new Date(e.created_at).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok' })}</td>
           <td><span class="badge badge-cut">${e.category}</span></td>
           <td>${e.description}</td>
-          <td style="font-weight:600;color:var(--danger)">${e.amount.toLocaleString()} ฿</td>
+          <td style="font-weight:600;color:var(--danger)">${parseFloat(e.amount).toLocaleString()} ฿</td>
           <td>
             <button class="btn btn-outline btn-sm" onclick='editExpense(${JSON.stringify(e)})'>แก้ไข</button>
             <button class="btn btn-danger btn-sm" onclick="deleteExpense(${e.id})">ลบ</button>

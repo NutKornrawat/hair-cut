@@ -26,6 +26,10 @@
           <span>${n.label}</span>
         </a>
       `).join('')}
+      <a href="#" class="nav-logout" onclick="logout()">
+        <span style="font-size:20px">🚪</span>
+        <span>ออก</span>
+      </a>
     </div>
     <div class="sidebar-footer">
       <button class="btn btn-ghost" onclick="logout()" style="width:100%">ออกจากระบบ</button>
